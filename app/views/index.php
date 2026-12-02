@@ -122,23 +122,34 @@
 <div class="locations">
 	<a name="locations"></a>
 
-	@foreach ($locations as $location)
-		<a href="{{ url('/plants/location/' . $location->get('id')) }}">
-			<div class="location" style="--bg-image: url('{{ UtilsModule::iconAsset($location->get('icon')) }}');">
+	<?php $open_depths = []; ?>
+	@foreach ($location_tree as $node)
+		<?php
+			while ((count($open_depths) > 0) && (end($open_depths) >= $node['depth'])) {
+				echo '</div>';
+				array_pop($open_depths);
+			}
+
+			$node_ids = array_merge([$node['id']], LocationsModel::getDescendantIds($node['id']));
+			$plant_count = PlantsModel::getPlantCount($node_ids);
+			$danger_count = PlantsModel::getDangerCount($node_ids);
+		?>
+		<a href="{{ url('/plants/location/' . $node['id']) }}" data-location-id="{{ $node['id'] }}">
+			<div class="location" style="--bg-image: url('{{ UtilsModule::iconAsset($node['icon']) }}');">
 				<div class="location-title">
-					{{ $location->get('name') }}
+					@if ($node['has_children'])
+						<span class="location-toggle is-pointer" onclick="event.preventDefault(); event.stopPropagation(); window.vue.toggleLocationChildren({{ $node['id'] }}, 'location-children');"><i class="fas fa-chevron-down"></i></span>
+					@endif
+					{{ $node['name'] }}
 				</div>
-				
+
 				<div class="location-footer">
 					<div class="is-inline-block">
-						<?php $plant_count = PlantsModel::getPlantCount($location->get('id')); ?>
 						<span class="location-footer-count-desktop"><i class="fas fa-seedling is-color-ok"></i>&nbsp;{{ __('app.plant_count', ['count' => $plant_count]) }} &nbsp;</span>
 						<span class="location-footer-count-mobile"><i class="fas fa-seedling is-color-ok"></i>&nbsp;{{ $plant_count }} &nbsp;</span>
 					</div>
 
 					<div class="is-inline-block">
-						<?php $danger_count = PlantsModel::getDangerCount($location->get('id')); ?>
-
 						<span class="location-footer-count-desktop">
 							@if ($danger_count > 0)
 								<i class="fas fa-exclamation-triangle is-color-danger"></i>&nbsp;{{ __('app.danger_count', ['count' => $danger_count]) }}
@@ -158,7 +169,14 @@
 				</div>
 			</div>
 		</a>
+		<?php
+			if ($node['has_children']) {
+				echo '<div class="location-children">';
+				$open_depths[] = $node['depth'];
+			}
+		?>
 	@endforeach
+	<?php while (count($open_depths) > 0) { echo '</div>'; array_pop($open_depths); } ?>
 </div>
 
 @if ((app('tasks_enable')) && (count($upcoming_tasks_overview) > 0))

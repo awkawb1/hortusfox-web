@@ -120,9 +120,9 @@
 
                     <hr class="navbar-divider">
 
-                    @foreach (LocationsModel::getAll() as $location_item)
-                        <a class="navbar-item" href="{{ url('/plants/location/' . $location_item->get('id')) }}">
-                            {{ $location_item->get('name') }}
+                    @foreach (LocationsModel::getFlattenedTree(true) as $location_item)
+                        <a class="navbar-item" href="{{ url('/plants/location/' . $location_item['id']) }}">
+                            {{ $location_item['label'] }}
                         </a>
                     @endforeach
                 </div>

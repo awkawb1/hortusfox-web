@@ -31,6 +31,7 @@ class AdminController extends BaseController {
 	{
 		$user = UserModel::getAuthUser();
 		$locs = LocationsModel::getAll(false);
+		$location_tree = LocationsModel::getFlattenedTree(false);
         $user_accounts = UserModel::getAll();
 		$calendar_classes = CalendarClassModel::getAll();
 		$mail_encryption_types = AppModel::getMailEncryptionTypes();
@@ -63,6 +64,7 @@ class AdminController extends BaseController {
 			'title' => __('app.admin_area'),
 			'user' => $user,
 			'locations' => $locs,
+			'location_tree' => $location_tree,
 			'user_accounts' => $user_accounts,
 			'calendar_classes' => $calendar_classes,
 			'mail_encryption_types' => $mail_encryption_types,
@@ -270,8 +272,9 @@ class AdminController extends BaseController {
 	{
 		try {
 			$name = $request->params()->query('name', null);
-			
-			LocationsModel::addLocation($name);
+			$parent_id = $request->params()->query('parent_id', null);
+
+			LocationsModel::addLocation($name, $parent_id);
 
 			FlashMessage::setMsg('success', __('app.location_added_successfully'));
 
@@ -294,8 +297,9 @@ class AdminController extends BaseController {
 			$id = $request->params()->query('id');
 			$name = $request->params()->query('name', null);
 			$active = $request->params()->query('active', 0);
-			
-			LocationsModel::editLocation($id, $name, (int)$active);
+			$parent_id = $request->params()->query('parent_id', null);
+
+			LocationsModel::editLocation($id, $name, (int)$active, $parent_id);
 
 			FlashMessage::setMsg('success', __('app.location_updated_successfully'));
 

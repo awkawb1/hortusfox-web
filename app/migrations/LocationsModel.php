@@ -28,6 +28,7 @@ class LocationsModel_Migration {
         $this->database = new Asatru\Database\Migration('LocationsModel', $this->connection);
         $this->database->drop();
         $this->database->add('id INT NOT NULL AUTO_INCREMENT PRIMARY KEY');
+        $this->database->add('parent_id INT NULL');
         $this->database->add('name VARCHAR(512) NOT NULL');
         $this->database->add('icon VARCHAR(512) NULL');
         $this->database->add('notes TEXT NULL');

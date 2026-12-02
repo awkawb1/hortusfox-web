@@ -28,6 +28,7 @@ class IndexController extends BaseController {
 	{
 		$user = UserModel::getAuthUser();
 		$locs = LocationsModel::getAll();
+		$location_tree = LocationsModel::getFlattenedTree(true);
 		$warning_plants = PlantsModel::getWarningPlants();
 		$overdue_tasks = TasksModel::getOverdueTasks();
 		$log = LogModel::getHistory();
@@ -56,6 +57,7 @@ class IndexController extends BaseController {
 			'warning_plants' => $warning_plants,
 			'overdue_tasks' => $overdue_tasks,
 			'locations' => $locs,
+			'location_tree' => $location_tree,
 			'log' => $log,
 			'stats' => $stats,
 			'upcoming_tasks_overview' => $upcoming_tasks_overview,

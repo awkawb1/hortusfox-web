@@ -642,12 +642,17 @@ class ApiController extends BaseController {
             $include_info = $request->params()->query('include_info', 'id');
             $paginate = $request->params()->query('paginate', null);
             $limit = $request->params()->query('limit', null);
+            $recursive = $request->params()->query('recursive', false);
 
             $locations = LocationsModel::getPaginated($only_active, $paginate, $limit)?->asArray();
 
             if (($locations) && ($include_plants)) {
                 foreach ($locations as $key => $location) {
-                    $cur_plants = PlantsModel::getSpecificInfo($location['id'], $include_info)?->asArray();
+                    $location_ids = $recursive
+                        ? array_merge([$location['id']], LocationsModel::getDescendantIds($location['id']))
+                        : $location['id'];
+
+                    $cur_plants = PlantsModel::getSpecificInfo($location_ids, $include_info)?->asArray();
 
                     $locations[$key]['plant_count'] = count($cur_plants);
                     $locations[$key]['plant_list'] = $cur_plants;
@@ -677,13 +682,18 @@ class ApiController extends BaseController {
         try {
             $location = $request->params()->query('location', null);
             $include_plants = $request->params()->query('include_plants', false);
+            $recursive = $request->params()->query('recursive', false);
 
 			$data = LocationsModel::getLocationById($location)?->asArray();
 
             if (($include_plants) && ($data)) {
                 $data['plants'] = [];
 
-                $plants = PlantsModel::getAll($location);
+                $location_ids = $recursive
+                    ? array_merge([$location], LocationsModel::getDescendantIds($location))
+                    : $location;
+
+                $plants = PlantsModel::getAll($location_ids);
                 if ($plants) {
                     $data['plants'] = $plants->asArray();
                 }

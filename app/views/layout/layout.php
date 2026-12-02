@@ -58,8 +58,8 @@
 								<label class="label">{{ __('app.location') }}</label>
 								<div class="control">
 									<select name="location" class="input" id="inpLocationId" required>
-										@foreach (LocationsModel::getAll() as $loc)
-											<option value="{{ $loc->get('id') }}">{{ $loc->get('name') }}</option>
+										@foreach (LocationsModel::getFlattenedTree(true) as $loc)
+											<option value="{{ $loc['id'] }}">{{ $loc['label'] }}</option>
 										@endforeach
 									</select>
 								</div>
@@ -1146,6 +1146,18 @@
 									<input type="text" class="input" name="name" required>
 								</div>
 							</div>
+
+							<div class="field">
+								<label class="label">{{ __('app.parent_location') }}</label>
+								<div class="control">
+									<select class="input" name="parent_id">
+										<option value="">{{ __('app.no_parent_location') }}</option>
+										@foreach (LocationsModel::getFlattenedTree(false) as $loc)
+											<option value="{{ $loc['id'] }}">{{ $loc['label'] }}</option>
+										@endforeach
+									</select>
+								</div>
+							</div>
 						</form>
 					</section>
 					<footer class="modal-card-foot is-stretched">
@@ -1173,9 +1185,9 @@
 								<div class="control">
 									<select class="input" name="target" id="selRemoveLocation">
 										<option value="">-</option>
-										@if (isset($locations))
-											@foreach ($locations as $location)
-												<option class="remove-location-item-option" id="remove-location-item-{{ $location->get('id') }}" value="{{ $location->get('id') }}">{{ $location->get('name') }}</option>
+										@if (isset($location_tree))
+											@foreach ($location_tree as $location)
+												<option class="remove-location-item-option" id="remove-location-item-{{ $location['id'] }}" value="{{ $location['id'] }}">{{ $location['label'] }}</option>
 											@endforeach
 										@endif
 									</select>
@@ -2175,8 +2187,8 @@
 			};
 
 			document.addEventListener('DOMContentLoaded', function(){
-				@foreach (LocationsModel::getAll() as $location)
-				window.vue.comboLocation.push({ ident: {{ $location->get('id') }}, label: '{{ $location->get('name') }}'});
+				@foreach (LocationsModel::getFlattenedTree(true) as $location)
+				window.vue.comboLocation.push({ ident: {{ $location['id'] }}, label: '{{ $location['label'] }}'});
 				@endforeach
 
 				window.vue.comboCuttingMonth.push({ ident: '#null', label: 'N/A'});
@@ -2233,8 +2245,8 @@
 				window.vue.initNavBar();
 
 				window.locationList = [];
-				@foreach (LocationsModel::getAll() as $location_item)
-				window.locationList.push({ id: {{ $location_item->get('id') }}, name: '{{ $location_item->get('name') }}' });
+				@foreach (LocationsModel::getFlattenedTree(true) as $location_item)
+				window.locationList.push({ id: {{ $location_item['id'] }}, name: '{{ $location_item['label'] }}' });
 				@endforeach
 
 				window.fixWidgetPositions();

@@ -1159,6 +1159,26 @@ window.createVueInstance = function(element) {
                 }
             },
 
+            toggleLocationChildren: function(rowId, childrenWrapClass) {
+                const row = document.querySelector('[data-location-id="' + rowId + '"]');
+                if (!row) {
+                    return;
+                }
+
+                const wrap = row.nextElementSibling;
+                if ((!wrap) || (!wrap.classList.contains(childrenWrapClass))) {
+                    return;
+                }
+
+                wrap.classList.toggle('is-hidden');
+
+                const icon = row.querySelector('.admin-location-toggle i, .location-toggle i');
+                if (icon) {
+                    icon.classList.toggle('fa-chevron-down');
+                    icon.classList.toggle('fa-chevron-right');
+                }
+            },
+
             selectAdminTab: function(tab) {
                 const tabs = ['environment', 'media', 'users', 'locations', 'auth', 'attributes', 'calendar', 'mail', 'themes', 'backup', 'weather', 'api', 'info'];
 

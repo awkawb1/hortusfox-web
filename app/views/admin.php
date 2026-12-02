@@ -430,41 +430,74 @@
     </div>
 
     <div class="admin-locations-list">
-        @foreach ($locations as $location)
-            <div class="admin-location">
+        <?php $open_depths = []; ?>
+        @foreach ($location_tree as $node)
+            <?php
+                while ((count($open_depths) > 0) && (end($open_depths) >= $node['depth'])) {
+                    echo '</div>';
+                    array_pop($open_depths);
+                }
+
+                $invalid_parent_ids = array_merge([$node['id']], LocationsModel::getDescendantIds($node['id']));
+            ?>
+            <div class="admin-location" data-location-id="{{ $node['id'] }}">
                 <form method="POST" action="{{ url('/admin/location/update') }}">
                     @csrf
 
-                    <input type="hidden" name="id" value="{{ $location->get('id') }}"/>
+                    <input type="hidden" name="id" value="{{ $node['id'] }}"/>
 
-                    <div class="admin-location-item admin-location-item-ident">#{{ $location->get('id') }}</div>
+                    @if ($node['has_children'])
+                        <span class="admin-location-item admin-location-toggle is-pointer" onclick="window.vue.toggleLocationChildren({{ $node['id'] }}, 'admin-location-children');"><i class="fas fa-chevron-down"></i></span>
+                    @else
+                        <span class="admin-location-item admin-location-toggle-spacer"></span>
+                    @endif
+
+                    <div class="admin-location-item admin-location-item-ident">#{{ $node['id'] }}</div>
 
                     <div class="admin-location-item admin-location-item-input">
-                        <input type="text" class="input" name="name" value="{{ $location->get('name') }}"/>
+                        <input type="text" class="input" name="name" value="{{ $node['name'] }}"/>
                     </div>
 
                     <div class="admin-location-item admin-location-item-input">
                         <div class="field has-addons">
                             <div class="control admin-location-control-icon">
-                                <input type="text" class="input" name="icon" value="{{ $location->get('icon') ?? '' }}"/>
+                                <input type="text" class="input" name="icon" value="{{ $node['icon'] ?? '' }}"/>
                             </div>
                             <div class="control">
-                                <a class="button is-warning" id="admin-location-item-icon-input-{{ $location->get('id') }}" href="javascript:void(0);" onclick="document.getElementById('location-image-upload-ident').value = '{{ $location->get('id') }}'; document.getElementById('location-image-upload-input').click();"><i class="fas fa-image"></i></a>
+                                <a class="button is-warning" id="admin-location-item-icon-input-{{ $node['id'] }}" href="javascript:void(0);" onclick="document.getElementById('location-image-upload-ident').value = '{{ $node['id'] }}'; document.getElementById('location-image-upload-input').click();"><i class="fas fa-image"></i></a>
                             </div>
                         </div>
                     </div>
 
+                    <div class="admin-location-item admin-location-item-input">
+                        <select class="input" name="parent_id">
+                            <option value="">{{ __('app.no_parent_location') }}</option>
+                            @foreach ($location_tree as $opt)
+                                @if (!in_array($opt['id'], $invalid_parent_ids))
+                                    <option value="{{ $opt['id'] }}" {{ ($opt['id'] == $node['parent_id']) ? 'selected' : '' }}>{{ $opt['label'] }}</option>
+                                @endif
+                            @endforeach
+                        </select>
+                    </div>
+
                     <div class="admin-location-item admin-location-item-centered">
-                        <input type="checkbox" name="active" value="1" {{ ($location->get('active')) ? 'checked' : '' }}/>&nbsp;<span>{{ __('app.active') }}</span>
+                        <input type="checkbox" name="active" value="1" {{ ($node['active']) ? 'checked' : '' }}/>&nbsp;<span>{{ __('app.active') }}</span>
                     </div>
 
                     <div class="admin-location-actions">
                         <span class="admin-location-action-item"><input type="submit" class="button is-success" value="{{ __('app.update') }}"/></span>
-                        <span class="admin-location-action-item"><a class="button is-danger" href="javascript:void(0);" onclick="document.getElementById('remove-location-id').value = {{ $location->get('id') }}; document.querySelectorAll('.remove-location-item-option').forEach((el) => { el.classList.remove('is-hidden') }); document.querySelector('#remove-location-item-{{ $location->get('id') }}').classList.add('is-hidden'); window.vue.bShowRemoveLocation = true;">{{ __('app.remove') }}</a></span> 
+                        <span class="admin-location-action-item"><a class="button is-danger" href="javascript:void(0);" onclick="document.getElementById('remove-location-id').value = {{ $node['id'] }}; document.querySelectorAll('.remove-location-item-option').forEach((el) => { el.classList.remove('is-hidden') }); document.querySelector('#remove-location-item-{{ $node['id'] }}').classList.add('is-hidden'); window.vue.bShowRemoveLocation = true;">{{ __('app.remove') }}</a></span>
                     </div>
                 </form>
             </div>
+            <?php
+                if ($node['has_children']) {
+                    echo '<div class="admin-location-children">';
+                    $open_depths[] = $node['depth'];
+                }
+            ?>
         @endforeach
+        <?php while (count($open_depths) > 0) { echo '</div>'; array_pop($open_depths); } ?>
     </div>
 
     <div class="admin-locations-actions">

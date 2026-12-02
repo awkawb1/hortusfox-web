@@ -9,6 +9,14 @@ class UpgradeModule {
     /**
      * @return void
      */
+    private static function upgradeTo6dot6()
+    {
+        LocationsModel::raw('ALTER TABLE `@THIS` ADD COLUMN IF NOT EXISTS parent_id INT NULL');
+    }
+
+    /**
+     * @return void
+     */
     private static function upgradeTo6dot5()
     {
     }

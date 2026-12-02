@@ -165,6 +165,20 @@ class PlantsModel extends \Asatru\Database\Model {
     }
 
     /**
+     * Builds an "IN (?, ?, ...)" clause for a location id that may be a
+     * single id or an array of ids (e.g. a location plus its sub-location
+     * descendants), returning [sql_fragment, bind_values].
+     *
+     * @param $location
+     * @return array
+     */
+    private static function locationInClause($location)
+    {
+        $ids = is_array($location) ? $location : [$location];
+        return [implode(',', array_fill(0, count($ids), '?')), $ids];
+    }
+
+    /**
      * @param $location
      * @param $sorting
      * @param $direction
@@ -185,7 +199,9 @@ class PlantsModel extends \Asatru\Database\Model {
             static::validateSorting($sorting);
             static::validateDirection($direction);
 
-            return static::raw('SELECT * FROM `@THIS` WHERE location = ? AND history = 0 ORDER BY ' . $sorting . ' ' . $direction, [$location]);
+            [$in, $ids] = static::locationInClause($location);
+
+            return static::raw('SELECT * FROM `@THIS` WHERE location IN (' . $in . ') AND history = 0 ORDER BY ' . $sorting . ' ' . $direction, $ids);
         } catch (\Exception $e) {
             throw $e;
         }
@@ -696,7 +712,9 @@ class PlantsModel extends \Asatru\Database\Model {
     public static function updateLastWatered($location)
     {
         try {
-            static::raw('UPDATE `@THIS` SET last_watered = CURRENT_TIMESTAMP WHERE location = ?', [$location]);
+            [$in, $ids] = static::locationInClause($location);
+
+            static::raw('UPDATE `@THIS` SET last_watered = CURRENT_TIMESTAMP WHERE location IN (' . $in . ')', $ids);
         } catch (\Exception $e) {
             throw $e;
         }
@@ -710,7 +728,9 @@ class PlantsModel extends \Asatru\Database\Model {
     public static function updateLastRepotted($location)
     {
         try {
-            static::raw('UPDATE `@THIS` SET last_repotted = CURRENT_TIMESTAMP WHERE location = ?', [$location]);
+            [$in, $ids] = static::locationInClause($location);
+
+            static::raw('UPDATE `@THIS` SET last_repotted = CURRENT_TIMESTAMP WHERE location IN (' . $in . ')', $ids);
         } catch (\Exception $e) {
             throw $e;
         }
@@ -724,7 +744,9 @@ class PlantsModel extends \Asatru\Database\Model {
     public static function updateLastFertilised($location)
     {
         try {
-            static::raw('UPDATE `@THIS` SET last_fertilised = CURRENT_TIMESTAMP WHERE location = ?', [$location]);
+            [$in, $ids] = static::locationInClause($location);
+
+            static::raw('UPDATE `@THIS` SET last_fertilised = CURRENT_TIMESTAMP WHERE location IN (' . $in . ')', $ids);
         } catch (\Exception $e) {
             throw $e;
         }
@@ -871,7 +893,9 @@ class PlantsModel extends \Asatru\Database\Model {
     public static function getPlantCount($id)
     {
         try {
-            return static::raw('SELECT COUNT(*) AS count FROM `@THIS` WHERE location = ? AND history = 0', [$id])->first()->get('count');
+            [$in, $ids] = static::locationInClause($id);
+
+            return static::raw('SELECT COUNT(*) AS count FROM `@THIS` WHERE location IN (' . $in . ') AND history = 0', $ids)->first()->get('count');
         } catch (\Exception $e) {
             throw $e;
         }
@@ -885,8 +909,10 @@ class PlantsModel extends \Asatru\Database\Model {
     public static function getDangerCount($id)
     {
         try {
-            return static::raw('SELECT COUNT(*) AS count FROM `@THIS` WHERE location = ? AND health_state <> ? AND history = 0', [
-                $id, 'in_good_standing'
+            [$in, $ids] = static::locationInClause($id);
+
+            return static::raw('SELECT COUNT(*) AS count FROM `@THIS` WHERE location IN (' . $in . ') AND health_state <> ? AND history = 0', [
+                ...$ids, 'in_good_standing'
             ])->first()->get('count');
         } catch (\Exception $e) {
             throw $e;
@@ -1079,7 +1105,9 @@ class PlantsModel extends \Asatru\Database\Model {
                 static::validateAttribute($include);
             }
 
-            return static::raw('SELECT ' . $include . ' FROM `@THIS` WHERE location = ? AND history = 0', [$location]);
+            [$in, $ids] = static::locationInClause($location);
+
+            return static::raw('SELECT ' . $include . ' FROM `@THIS` WHERE location IN (' . $in . ') AND history = 0', $ids);
         } catch (\Exception $e) {
             throw $e;
         }

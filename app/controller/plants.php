@@ -81,7 +81,9 @@ class PlantsController extends BaseController {
 		$direction = $request->params()->query('direction', $_COOKIE['list_order_style'] ?? null);
 		$show = $request->params()->query('show', null);
 
-		$plants = PlantsModel::getAll($location, $sorting, $direction);
+		$subtree = array_merge([$location], LocationsModel::getDescendantIds($location));
+
+		$plants = PlantsModel::getAll($subtree, $sorting, $direction);
 
 		$location_data = LocationsModel::getLocationById($location);
 		$location_log_entries = LocationLogModel::getLogEntries($location);
@@ -127,8 +129,9 @@ class PlantsController extends BaseController {
 			$user = UserModel::getAuthUser();
 
 			$location = $request->arg('id');
+			$subtree = array_merge([$location], LocationsModel::getDescendantIds($location));
 
-			PlantsModel::updateLastWatered($location);
+			PlantsModel::updateLastWatered($subtree);
 
 			FlashMessage::setMsg('success', __('app.all_plants_watered'));
 
@@ -151,8 +154,9 @@ class PlantsController extends BaseController {
 			$user = UserModel::getAuthUser();
 
 			$location = $request->arg('id');
+			$subtree = array_merge([$location], LocationsModel::getDescendantIds($location));
 
-			PlantsModel::updateLastRepotted($location);
+			PlantsModel::updateLastRepotted($subtree);
 
 			FlashMessage::setMsg('success', __('app.all_plants_repotted'));
 
@@ -175,8 +179,9 @@ class PlantsController extends BaseController {
 			$user = UserModel::getAuthUser();
 
 			$location = $request->arg('id');
+			$subtree = array_merge([$location], LocationsModel::getDescendantIds($location));
 
-			PlantsModel::updateLastFertilised($location);
+			PlantsModel::updateLastFertilised($subtree);
 
 			FlashMessage::setMsg('success', __('app.all_plants_fertilised'));
 

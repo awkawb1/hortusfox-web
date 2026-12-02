@@ -94,15 +94,242 @@ class LocationsModel extends \Asatru\Database\Model {
     }
 
     /**
-     * @param $name
+     * @param $parentId
+     * @return mixed
+     * @throws \Exception
+     */
+    public static function getChildren($parentId)
+    {
+        try {
+            return static::raw('SELECT * FROM `@THIS` WHERE parent_id = ? ORDER BY name ASC', [$parentId]);
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    /**
+     * Builds an in-memory adjacency map of the whole locations table so that
+     * descendant/ancestor lookups and tree-building don't need a recursive
+     * SQL query (not supported by this ORM) and can run cheaply pre-write.
+     *
+     * @return array [byId, childrenByParentId] where root-level children are
+     *                keyed under 0
+     * @throws \Exception
+     */
+    private static function buildParentMap()
+    {
+        try {
+            $rows = static::getAll(false);
+
+            $byId = [];
+            $children = [];
+
+            foreach ($rows as $row) {
+                $byId[$row->get('id')] = $row;
+                $children[$row->get('parent_id') ?? 0][] = $row->get('id');
+            }
+
+            return [$byId, $children];
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    /**
+     * @param $id
+     * @return array
+     * @throws \Exception
+     */
+    public static function getDescendantIds($id)
+    {
+        try {
+            [$byId, $children] = static::buildParentMap();
+
+            $result = [];
+            $stack = $children[$id] ?? [];
+
+            while ($stack) {
+                $cur = array_pop($stack);
+                $result[] = $cur;
+
+                foreach ($children[$cur] ?? [] as $childId) {
+                    $stack[] = $childId;
+                }
+            }
+
+            return $result;
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    /**
+     * @param $id
+     * @return array
+     * @throws \Exception
+     */
+    public static function getAncestorIds($id)
+    {
+        try {
+            [$byId, $children] = static::buildParentMap();
+
+            $result = [];
+            $seen = [];
+            $cur = $byId[$id]?->get('parent_id');
+
+            while (($cur !== null) && (!in_array($cur, $seen))) {
+                $seen[] = $cur;
+                $result[] = $cur;
+                $cur = $byId[$cur]?->get('parent_id');
+            }
+
+            return $result;
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    /**
+     * Ensures a parent_id is either empty or points to a real location that
+     * is not the location itself or one of its own descendants (no cycles).
+     *
+     * @param $id
+     * @param $parentId
      * @return void
      * @throws \Exception
      */
-    public static function addLocation($name)
+    public static function validateParent($id, $parentId)
     {
         try {
-            static::raw('INSERT INTO `@THIS` (name) VALUES(?)', [
-                $name
+            if (($parentId === null) || ($parentId === '')) {
+                return;
+            }
+
+            if (!static::getLocationById($parentId)) {
+                throw new \Exception(__('app.error_invalid_parent_location'));
+            }
+
+            if ($id !== null) {
+                if ((int)$parentId === (int)$id) {
+                    throw new \Exception(__('app.error_location_cannot_be_own_parent'));
+                }
+
+                if (in_array((int)$parentId, static::getDescendantIds($id))) {
+                    throw new \Exception(__('app.error_location_cannot_be_own_parent'));
+                }
+            }
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    /**
+     * Builds the full parent -> children tree. When $only_active is set, an
+     * inactive node is spliced out and its children are promoted to attach
+     * to the node's own surviving parent, so the tree never drops reachable
+     * active locations just because a middle ancestor is inactive.
+     *
+     * @param $only_active
+     * @return array
+     * @throws \Exception
+     */
+    public static function getTree($only_active = false)
+    {
+        try {
+            [$byId, $children] = static::buildParentMap();
+
+            $build = function ($parentId) use (&$build, $byId, $children, $only_active) {
+                $result = [];
+
+                foreach ($children[$parentId] ?? [] as $childId) {
+                    $row = $byId[$childId];
+                    $subtree = $build($childId);
+
+                    if (($only_active) && (!$row->get('active'))) {
+                        $result = array_merge($result, $subtree);
+                        continue;
+                    }
+
+                    $result[] = ['location' => $row, 'children' => $subtree];
+                }
+
+                return $result;
+            };
+
+            return $build(0);
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    /**
+     * Pre-order flattens getTree() into rows annotated with depth/label, for
+     * both the real-tree admin/dashboard UI and the indented-flat <select>
+     * fallbacks used everywhere a plain dropdown can't nest.
+     *
+     * @param $only_active
+     * @param $excludeSubtreeOf When set, drops that location id and all of
+     *                           its descendants (used by parent pickers so a
+     *                           location can't be reparented under itself).
+     * @return array
+     * @throws \Exception
+     */
+    public static function getFlattenedTree($only_active = false, $excludeSubtreeOf = null)
+    {
+        try {
+            $tree = static::getTree($only_active);
+
+            $excludeIds = ($excludeSubtreeOf !== null)
+                ? array_merge([(int)$excludeSubtreeOf], static::getDescendantIds($excludeSubtreeOf))
+                : [];
+
+            $flatten = function ($nodes, $depth, $parentId) use (&$flatten, $excludeIds) {
+                $out = [];
+
+                foreach ($nodes as $node) {
+                    $row = $node['location'];
+
+                    if (in_array($row->get('id'), $excludeIds)) {
+                        continue;
+                    }
+
+                    $out[] = [
+                        'id' => $row->get('id'),
+                        'name' => $row->get('name'),
+                        'icon' => $row->get('icon'),
+                        'active' => $row->get('active'),
+                        'depth' => $depth,
+                        'parent_id' => $parentId,
+                        'has_children' => count($node['children']) > 0,
+                        'label' => str_repeat("\u{00A0}\u{00A0}\u{00A0}\u{00A0}", $depth) . (($depth > 0) ? "\u{2014} " : '') . $row->get('name'),
+                        'row' => $row,
+                    ];
+
+                    $out = array_merge($out, $flatten($node['children'], $depth + 1, $row->get('id')));
+                }
+
+                return $out;
+            };
+
+            return $flatten($tree, 0, null);
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    /**
+     * @param $name
+     * @param $parentId
+     * @return void
+     * @throws \Exception
+     */
+    public static function addLocation($name, $parentId = null)
+    {
+        try {
+            static::validateParent(null, $parentId);
+
+            static::raw('INSERT INTO `@THIS` (name, parent_id) VALUES(?, ?)', [
+                $name, (($parentId !== null) && ($parentId !== '')) ? $parentId : null
             ]);
         } catch (\Exception $e) {
             throw $e;
@@ -113,14 +340,17 @@ class LocationsModel extends \Asatru\Database\Model {
      * @param $id
      * @param $name
      * @param $active
+     * @param $parentId
      * @return void
      * @throws \Exception
      */
-    public static function editLocation($id, $name, $active)
+    public static function editLocation($id, $name, $active, $parentId = null)
     {
         try {
-            static::raw('UPDATE `@THIS` SET name = ?, active = ? WHERE id = ?', [
-                $name, $active, $id
+            static::validateParent($id, $parentId);
+
+            static::raw('UPDATE `@THIS` SET name = ?, active = ?, parent_id = ? WHERE id = ?', [
+                $name, $active, (($parentId !== null) && ($parentId !== '')) ? $parentId : null, $id
             ]);
         } catch (\Exception $e) {
             throw $e;
@@ -221,6 +451,10 @@ class LocationsModel extends \Asatru\Database\Model {
     public static function removeLocation($id, $target)
     {
         try {
+            if (count(static::getChildren($id)) > 0) {
+                throw new \Exception(__('app.error_location_has_children'));
+            }
+
             if ((static::getCount() <= 1) && (PlantsModel::getPlantCount($id))) {
                 throw new \Exception(__('app.error_room_not_empty'));
             }
