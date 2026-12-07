@@ -133,14 +133,21 @@
 			$node_ids = array_merge([$node['id']], LocationsModel::getDescendantIds($node['id']));
 			$plant_count = PlantsModel::getPlantCount($node_ids);
 			$danger_count = PlantsModel::getDangerCount($node_ids);
+			$depth_class = ($node['depth'] > 0) ? 'location-depth-' . min($node['depth'], 3) : '';
 		?>
-		<a href="{{ url('/plants/location/' . $node['id']) }}" data-location-id="{{ $node['id'] }}">
+		<a href="{{ url('/plants/location/' . $node['id']) }}" data-location-id="{{ $node['id'] }}" class="{{ $depth_class }}">
 			<div class="location" style="--bg-image: url('{{ UtilsModule::iconAsset($node['icon']) }}');">
 				<div class="location-title">
 					@if ($node['has_children'])
 						<span class="location-toggle is-pointer" onclick="event.preventDefault(); event.stopPropagation(); window.vue.toggleLocationChildren({{ $node['id'] }}, 'location-children');"><i class="fas fa-chevron-down"></i></span>
 					@endif
+					@if ($node['depth'] > 0)
+						<i class="fas fa-code-branch"></i>&nbsp;
+					@endif
 					{{ $node['name'] }}
+					@if ($node['depth'] > 0)
+						<span class="location-parent-hint"><i class="fas fa-level-up-alt fa-rotate-90"></i>&nbsp;{{ __('app.sub_location_of', ['location' => LocationsModel::getNameById($node['parent_id'])]) }}</span>
+					@endif
 				</div>
 
 				<div class="location-footer">

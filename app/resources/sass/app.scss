@@ -560,10 +560,54 @@ fieldset .field {
     width: 100%;
     text-align: center;
     margin-left: 40px;
+    padding-top: 10px;
+    padding-left: 24px;
+    margin-bottom: 20px;
+    border-left: 2px dashed rgba(150, 150, 150, 0.4);
 }
 
 .location-toggle {
     margin-right: 6px;
+}
+
+// Sub-location cards (depth > 0): visibly smaller than their parent so
+// nesting reads at a glance, not just from indentation/placement.
+.location-depth-1 {
+    .location {
+        width: 280px;
+        min-height: 210px;
+    }
+    .location-title {
+        font-size: 1.5em;
+    }
+}
+
+.location-depth-2 {
+    .location {
+        width: 230px;
+        min-height: 180px;
+    }
+    .location-title {
+        font-size: 1.2em;
+    }
+}
+
+.location-depth-3 {
+    .location {
+        width: 190px;
+        min-height: 150px;
+    }
+    .location-title {
+        font-size: 1.0em;
+    }
+}
+
+.location-parent-hint {
+    display: block;
+    font-size: 0.55em;
+    font-weight: normal;
+    opacity: 0.75;
+    margin-top: 2px;
 }
 
 .locations a {

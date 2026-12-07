@@ -27,6 +27,19 @@
         packages = {
           hortusfox-web = pkgs.callPackage ./package.nix { };
           default = pkgs.callPackage ./package.nix { };
+
+          # Opt-in visual check, deliberately NOT under `checks` -- it
+          # pulls in chromium (a heavy dependency `nix flake check` should
+          # never pay for by default) to produce real rendered screenshots
+          # of the sub-locations dashboard/admin tab for manual visual
+          # review. Build with:
+          #   nix build .#vm-test-sublocations-screenshots
+          # then look under result/screenshots/.
+          vm-test-sublocations-screenshots = import ./nix/tests/vm-test-sublocations.nix {
+            inherit pkgs;
+            nixosModule = self.nixosModules.default;
+            withChromium = true;
+          };
         };
 
         devShells.default = pkgs.mkShell {
@@ -55,20 +68,30 @@
         };
 
         # `nix flake check` builds the package to catch breakage early, plus
-        # boots both proxy-backend VM tests.
+        # boots both proxy-backend VM tests and the feature-specific VM tests.
         checks = {
           build = pkgs.callPackage ./package.nix { };
 
-          vm-test = import ./tests/vm-test.nix {
+          vm-test = import ./nix/tests/vm-test-deployment.nix {
             inherit pkgs;
             nixosModule = self.nixosModules.default;
             proxyServer = "nginx";
           };
 
-          vm-test-caddy = import ./tests/vm-test.nix {
+          vm-test-caddy = import ./nix/tests/vm-test-deployment.nix {
             inherit pkgs;
             nixosModule = self.nixosModules.default;
             proxyServer = "caddy";
+          };
+
+          vm-test-sublocations = import ./nix/tests/vm-test-sublocations.nix {
+            inherit pkgs;
+            nixosModule = self.nixosModules.default;
+          };
+
+          vm-test-tasks-feed = import ./nix/tests/vm-test-tasks-feed.nix {
+            inherit pkgs;
+            nixosModule = self.nixosModules.default;
           };
         };
       }) // {
@@ -76,14 +99,14 @@
         overlays.default = final: prev: { hortusfox-web = final.callPackage ./package.nix { }; };
 
         # Not per-system: a module is keyed by name, not by system.
-        nixosModules.default = import ./nixos-module;
+        nixosModules.default = import ./nix/nixos-module;
 
         # Throwaway VM for manual testing (`just build-vm` / `just boot-vm`).
         # Not per-system: nixosConfigurations is keyed by config name, not system.
         nixosConfigurations.test = nixpkgs.lib.nixosSystem {
           system = "x86_64-linux";
           modules = [
-            ./tests
+            ./nix/tests
             {
               # Throwaway VM, never upgraded in place -- tracks the flake's
               # own nixpkgs channel rather than a hand-pinned string that

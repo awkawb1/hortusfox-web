@@ -218,6 +218,7 @@ return [
 	'location_migration' => 'Location to move plants to',
 	'parent_location' => 'Parent location',
 	'no_parent_location' => 'No parent (top level)',
+	'sub_location_of' => 'in {location}',
 	'remove_location' => 'Remove location',
 	'location_removed_successfully' => 'Location was successfully removed',
 	'check_for_new_version' => 'Check for new version',

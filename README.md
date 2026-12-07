@@ -434,7 +434,7 @@ it as a full service: MariaDB + PHP-FPM + nginx or Caddy + ACME + the app's own 
 | `adminAccount.username` | string | `"admin"` | Display name for the seeded admin account. |
 | `adminAccount.email` | string | `"admin@${domain}"` | Login email for the seeded admin account. |
 | `settings` | attrs of str/int/bool | `{ }` | Extra/overriding `.env` entries. Note `php asatru` (used for migrations) only runs when `APP_DEBUG` is true. |
-| `smtp.host` / `.port` / `.username` / `.fromName` / `.fromAddress` / `.encryption` | -- | see `nixos-module/default.nix` | SMTP settings (password goes via `secretFile` instead). |
+| `smtp.host` / `.port` / `.username` / `.fromName` / `.fromAddress` / `.encryption` | -- | see `nix/nixos-module/default.nix` | SMTP settings (password goes via `secretFile` instead). |
 
 #### Local development / testing
 
@@ -448,8 +448,8 @@ nix flake check        # evaluate all outputs; builds the package + boots both p
 nix flake check -L     # same, with full build/VM logs streamed (slow: boots two real VMs)
 ```
 
-The test VM's seeded admin account logs in with the password in `tests/hortusfox_web_test_password`
-(currently `password`) -- see `tests/default.nix` for its full config.
+The test VM's seeded admin account logs in with the password in `nix/tests/hortusfox_web_test_password`
+(currently `password`) -- see `nix/tests/default.nix` for its full config.
 
 ## Cronjobs
 

@@ -261,7 +261,7 @@ in {
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.callPackage ../package.nix { };
+      default = pkgs.callPackage ../../package.nix { };
       description = "HortusFox package to deploy.";
     };
 

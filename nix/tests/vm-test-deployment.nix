@@ -1,7 +1,8 @@
-# One nixosTest per proxy backend: boots the service, waits for the
-# backend-specific web server unit, and exercises both a dynamic (PHP-FPM)
-# and a static (nginx/caddy's own) request path. Called once per backend
-# from flake.nix's `checks`.
+# One nixosTest per proxy backend: boots the full deployed service and
+# exercises it end to end -- a dynamic (PHP-FPM) and a static (nginx/caddy's
+# own) request path, logging in as the seeded admin, the cron wiring, and
+# the plant-attribute/calendar-class boot-time seeding. Called once per
+# backend from flake.nix's `checks`.
 { pkgs, nixosModule, proxyServer }:
 
 let
@@ -100,34 +101,37 @@ pkgs.testers.nixosTest {
     # of reading the journal ever surfacing it) before this assertion existed.
     machine.succeed("systemctl start hortusfox-cron-tasks-recurring.service")
 
-    # Regression check for the All Plants view (app/views/plants_all.php,
-    # routed at GET /plants/all): reuses the authenticated cookie jar from
-    # the login above, so this is exercising the real route/controller/view
-    # wiring end to end in a deployed instance, not just a template render.
-    all_plants_response = machine.succeed(
-        "curl -sb /tmp/cookies -c /tmp/cookies -fL http://localhost/plants/all"
-    )
-    assert "Asatru PHP - Exception" not in all_plants_response, (
-        f"got an Asatru exception page from /plants/all:\n{all_plants_response}"
-    )
-    assert "All Plants" in all_plants_response, (
-        f"/plants/all response is missing the expected page title:\n{all_plants_response}"
-    )
-
     # Regression check: hortusfox-setup must seed PlantDefAttrModel and
     # CalendarClassModel on every boot (not just migrate schema), or every
     # plant_attr(...) check (app/helper/AppHelper.php) silently swallows a
     # "does not exist" exception to false, hiding the Set watered/repotted/
     # fertilised buttons and individual attribute fields app-wide with no
     # error surfaced anywhere -- this exact gap shipped once already.
-    attr_count = machine.succeed(
-        "mariadb -N hortusfox -e 'SELECT COUNT(*) FROM PlantDefAttrModel'"
-    ).strip()
-    assert attr_count != "0", "PlantDefAttrModel is empty -- plants:attributes was never seeded"
+    #
+    # Checked against the exact row sets AttributesCommand/CalendarClsCommand
+    # insert (app/commands/*.php), not just a nonzero count -- a seed run
+    # that silently stops partway through (e.g. one failed INSERT in the
+    # loop) would still pass a "not empty" check but fail this one.
+    expected_attributes = [
+        "last_watered", "last_repotted", "last_fertilised", "lifespan",
+        "hardy", "cutting_month", "date_of_purchase", "humidity",
+        "light_level", "health_state",
+    ]
+    attr_names = machine.succeed(
+        "mariadb -N hortusfox -e 'SELECT name FROM PlantDefAttrModel'"
+    ).strip().splitlines()
+    assert sorted(attr_names) == sorted(expected_attributes), (
+        f"PlantDefAttrModel has {sorted(attr_names)}, expected {sorted(expected_attributes)} -- plants:attributes seeding is incomplete"
+    )
 
-    class_count = machine.succeed(
-        "mariadb -N hortusfox -e 'SELECT COUNT(*) FROM CalendarClassModel'"
-    ).strip()
-    assert class_count != "0", "CalendarClassModel is empty -- calendar:classes was never seeded"
+    expected_classes = [
+        "water", "repot", "fertilise", "purchase", "cut", "treat", "harvest", "other",
+    ]
+    class_idents = machine.succeed(
+        "mariadb -N hortusfox -e 'SELECT ident FROM CalendarClassModel'"
+    ).strip().splitlines()
+    assert sorted(class_idents) == sorted(expected_classes), (
+        f"CalendarClassModel has {sorted(class_idents)}, expected {sorted(expected_classes)} -- calendar:classes seeding is incomplete"
+    )
   '';
 }

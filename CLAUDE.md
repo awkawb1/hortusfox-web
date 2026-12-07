@@ -42,9 +42,9 @@ nix flake check       # evaluate all outputs; builds the package + boots both pr
 nix flake check -L    # same, with full build/VM logs (slow -- boots two real VMs)
 ```
 
-- `flake.nix` exposes `packages.hortusfox-web`, `overlays.default`, `nixosModules.default` (the `services.hortusfox-web` module, source at `nixos-module/default.nix`), `devShells.default`, and `checks.<system>.{build,vm-test,vm-test-caddy}`.
+- `flake.nix` exposes `packages.hortusfox-web`, `overlays.default`, `nixosModules.default` (the `services.hortusfox-web` module, source at `nix/nixos-module/default.nix`), `devShells.default`, and `checks.<system>.{build,vm-test,vm-test-caddy}`.
 - `package.nix` builds from this fork's own git-tracked source (`lib.fileset.gitTracked`), not a pinned upstream release.
-- Full option reference and an example deployment live in `README.md`'s "NixOS" section — read that before changing `nixos-module/default.nix`.
+- Full option reference and an example deployment live in `README.md`'s "NixOS" section — read that before changing `nix/nixos-module/default.nix`.
 - Live production deploy config (for the user's own `vault` host) lives in a separate repo (`~/Code/NixOS/my-machines`), not in this one.
 
 ## Architecture
